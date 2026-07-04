@@ -22,35 +22,59 @@ export type LoginFormData = z.infer<typeof loginSchema>;
 
 export const profileSchema = z.object({
   avatar: z.string().optional(),
-  fullName: z.string()
+  firstName: z.string()
     .trim()
-    .min(2, 'Name must be at least 2 characters')
-    .max(50, 'Name must be under 50 characters'),
-  email: z.string()
+    .min(1, 'First name is required')
+    .max(50, 'First name must be under 50 characters'),
+  lastName: z.string()
     .trim()
-    .min(1, 'Email is required')
-    .email('Invalid email address'),
-  mobileNumber: z.string()
-    .trim()
-    .min(1, 'Mobile number is required')
-    .refine((val) => {
-      const strippedPhone = val.replace(/[\s()\-+]/g, '');
-      return strippedPhone.length >= 7 && strippedPhone.length <= 15 && /^\d+$/.test(strippedPhone);
-    }, 'Invalid mobile number format'),
-  dateOfBirth: z.string().min(1, 'Date of birth is required'),
-  gender: z.enum(['Male', 'Female', 'Other'], {
-    message: 'Please select a gender option',
-  }),
-  profession: z.string().min(1, 'Please select your profession'),
-  preferredCurrency: z.enum(['INR', 'USD', 'EUR', 'GBP'], {
-    message: 'Please select a preferred currency',
-  }),
-
-  city: z.string().trim().min(1, 'City is required'),
-  country: z.string().trim().min(1, 'Country is required'),
-  travelStyle: z.string().min(1, 'Please select a preferred travel style'),
-  interests: z.array(z.string()),
-});
+    .min(1, 'Last name is required')
+    .max(50, 'Last name must be under 50 characters'),
+  password: z.string()
+    .min(6, 'Password must be at least 6 characters')
+    .max(100, 'Password too long'),
+  email: z.string().trim().optional(),
+  mobileNumber: z.string().trim().optional(),
+  dateOfBirth: z.string().optional(),
+  gender: z.enum(['Male', 'Female', 'Other', 'Unspecified']).optional(),
+  profession: z.string().optional(),
+  preferredCurrency: z.enum(['INR', 'USD', 'EUR', 'GBP']).optional(),
+  city: z.string().trim().optional(),
+  country: z.string().trim().optional(),
+  travelStyle: z.string().optional(),
+  interests: z.array(z.string()).optional(),
+}).refine(
+  (data) => !!(data.email?.trim() || data.mobileNumber?.trim()),
+  {
+    message: 'Either email or mobile number is required',
+    path: ['email'],
+  }
+).refine(
+  (data) => !data.email?.trim() || z.string().email().safeParse(data.email.trim()).success,
+  {
+    message: 'Invalid email address',
+    path: ['email'],
+  }
+).refine(
+  (data) => {
+    if (!data.mobileNumber?.trim()) return true;
+    const stripped = data.mobileNumber.replace(/[\s()\-+]/g, '');
+    return stripped.length >= 7 && stripped.length <= 15 && /^\d+$/.test(stripped);
+  },
+  {
+    message: 'Invalid mobile number format',
+    path: ['mobileNumber'],
+  }
+).refine(
+  (data) => {
+    if (!data.dateOfBirth) return true;
+    return new Date(data.dateOfBirth) < new Date();
+  },
+  {
+    message: 'Date of birth must be in the past',
+    path: ['dateOfBirth'],
+  }
+);
 
 export type ProfileFormData = z.infer<typeof profileSchema>;
 

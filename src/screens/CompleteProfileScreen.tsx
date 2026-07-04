@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, Sparkles } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { profileSchema, ProfileFormData } from '../schemas/validation';
@@ -56,7 +56,9 @@ export const CompleteProfileScreen: React.FC<any> = ({ navigation }) => {
     mode: 'onSubmit',
     defaultValues: {
       avatar: '',
-      fullName: '',
+      firstName: '',
+      lastName: '',
+      password: '',
       email: defaultEmail,
       mobileNumber: defaultMobile,
       dateOfBirth: '',
@@ -70,7 +72,8 @@ export const CompleteProfileScreen: React.FC<any> = ({ navigation }) => {
     },
   });
 
-  const fullNameValue = watch('fullName');
+  const firstNameValue = watch('firstName');
+  const lastNameValue = watch('lastName');
   const avatarValue = watch('avatar');
   const selectedInterests = watch('interests') || [];
 
@@ -159,7 +162,7 @@ export const CompleteProfileScreen: React.FC<any> = ({ navigation }) => {
             name="avatar"
             render={({ field: { onChange, value } }) => (
               <AvatarPicker
-                fullName={fullNameValue || ''}
+                fullName={`${firstNameValue} ${lastNameValue}`.trim()}
                 value={value}
                 onValueChange={onChange}
               />
@@ -168,58 +171,97 @@ export const CompleteProfileScreen: React.FC<any> = ({ navigation }) => {
 
           {/* Fields */}
           <View style={styles.formContainer}>
+            {/* First & Last Name row */}
+            <View style={styles.row}>
+              <View style={styles.rowCol}>
+                <Controller
+                  control={control}
+                  name="firstName"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <TextField
+                      label="First Name *"
+                      placeholder="e.g. Alex"
+                      onBlur={onBlur}
+                      onChangeText={onChange}
+                      value={value}
+                      error={errors.firstName?.message}
+                      autoCorrect={false}
+                    />
+                  )}
+                />
+              </View>
+              <View style={styles.rowCol}>
+                <Controller
+                  control={control}
+                  name="lastName"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <TextField
+                      label="Last Name *"
+                      placeholder="e.g. Mercer"
+                      onBlur={onBlur}
+                      onChangeText={onChange}
+                      value={value}
+                      error={errors.lastName?.message}
+                      autoCorrect={false}
+                    />
+                  )}
+                />
+              </View>
+            </View>
+
+            {/* Password */}
             <Controller
               control={control}
-              name="fullName"
+              name="password"
               render={({ field: { onChange, onBlur, value } }) => (
                 <TextField
-                  label="Full Name *"
-                  placeholder="e.g. Alex Mercer"
+                  label="Password *"
+                  placeholder="Create a password"
                   onBlur={onBlur}
                   onChangeText={onChange}
                   value={value}
-                  error={errors.fullName?.message}
+                  error={errors.password?.message}
+                  secureTextEntry
+                  autoCapitalize="none"
                   autoCorrect={false}
                 />
               )}
             />
 
-            {/* Email Address input (Disabled/Read-only if logged in with Email) */}
+            {/* Email Address — pre-filled and locked if logged in with email */}
             <Controller
               control={control}
               name="email"
               render={({ field: { onChange, onBlur, value } }) => (
                 <TextField
-                  label="Email Address *"
+                  label={tempType === 'email' ? 'Email Address (verified)' : 'Email Address'}
                   placeholder="e.g. alex.mercer@gmail.com"
                   onBlur={onBlur}
                   onChangeText={onChange}
                   value={value}
                   error={errors.email?.message}
                   editable={tempType !== 'email'}
-                  selectTextOnFocus={tempType !== 'email'}
-                  style={tempType === 'email' && { color: c.textMuted }}
+                  style={tempType === 'email' ? { color: c.textMuted } : undefined}
                   autoCapitalize="none"
                   keyboardType="email-address"
                 />
               )}
             />
 
-            {/* Mobile Number input (Disabled/Read-only if logged in with Mobile) */}
+            {/* Mobile Number — pre-filled and locked if logged in with mobile */}
             <Controller
               control={control}
               name="mobileNumber"
               render={({ field: { onChange, onBlur, value } }) => (
                 <TextField
-                  label="Mobile Number *"
+                  label={tempType === 'mobile' ? 'Mobile Number (verified)' : 'Mobile Number'}
                   placeholder="e.g. +919876543210"
                   onBlur={onBlur}
                   onChangeText={onChange}
                   value={value}
                   error={errors.mobileNumber?.message}
                   editable={tempType !== 'mobile'}
-                  selectTextOnFocus={tempType !== 'mobile'}
-                  style={tempType === 'mobile' && { color: c.textMuted }}
+                  style={tempType === 'mobile' ? { color: c.textMuted } : undefined}
                   keyboardType="phone-pad"
                 />
               )}
@@ -405,7 +447,7 @@ export const CompleteProfileScreen: React.FC<any> = ({ navigation }) => {
       <SuccessDialog
         visible={successVisible}
         title="Welcome to TripWise!"
-        message={`Nice to meet you, ${fullNameValue}! Your account has been created successfully. Let's start tracking and splitting budgets.`}
+        message={`Nice to meet you, ${firstNameValue}! Your account has been created successfully. Let's start tracking and splitting budgets.`}
         buttonTitle="Start Exploring"
         onButtonPress={handleSuccessClose}
       />

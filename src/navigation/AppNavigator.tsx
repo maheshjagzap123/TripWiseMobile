@@ -4,45 +4,38 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { useAuth } from '../context/AuthContext';
 import { AuthNavigator } from './AuthNavigator';
 import { DashboardScreen } from '../screens/DashboardScreen';
-import { CompleteProfileScreen } from '../screens/CompleteProfileScreen';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { View, StyleSheet } from 'react-native';
 
 const RootStack = createStackNavigator();
 
 export const AppNavigator: React.FC = () => {
-  const { isAuthenticated, isLoading, user } = useAuth();
-  const { theme } = useAuth() as any; // Safe fallback
-
-  if (isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <LoadingIndicator message="TripWise is loading..." />
-      </View>
-    );
-  }
+  const { isAuthenticated, isLoading } = useAuth();
 
   return (
     <NavigationContainer>
       <RootStack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
-          <RootStack.Screen name="Auth" component={AuthNavigator} />
-        ) : !user?.fullName ? (
-          // Authenticated but profile is incomplete (rare but possible mock fallback)
-          <RootStack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
-        ) : (
+        {isAuthenticated ? (
           <RootStack.Screen name="Main" component={DashboardScreen} />
+        ) : (
+          <RootStack.Screen name="Auth" component={AuthNavigator} />
         )}
       </RootStack.Navigator>
+      {/* Overlay loading indicator so NavigationContainer never unmounts during async ops */}
+      {isLoading && (
+        <View style={styles.loadingOverlay}>
+          <LoadingIndicator message="TripWise is loading..." />
+        </View>
+      )}
     </NavigationContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'rgba(248, 250, 252, 0.92)',
   },
 });

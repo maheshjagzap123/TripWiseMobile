@@ -43,7 +43,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [testingApi, setTestingApi] = useState(false);
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarMsg, setSnackbarMsg] = useState('');
-  const [snackbarType, setSnackbarType] = useState<SnackbarType>('info');
+  const [snackbarType, setSnackbarType] = useState<SnackbarType>('error');
 
   const {
     control,
@@ -94,18 +94,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
     try {
       await login(normalizedIdentifier);
       
-      // Show success message
-      setSnackbarType('success');
-      setSnackbarMsg('OTP sent successfully! Check your email.');
-      setSnackbarVisible(true);
-
-      // Redirect to OTP screen after 1.5 seconds
-      setTimeout(() => {
-        navigation.replace('OtpVerification', {
-          identifier: normalizedIdentifier,
-          type: inputType === 'mobile' ? 'mobile' : 'email',
-        });
-      }, 1500);
+      // Navigate immediately — no setTimeout so the navigator stays alive
+      navigation.replace('OtpVerification', {
+        identifier: normalizedIdentifier,
+        type: inputType === 'mobile' ? 'mobile' : 'email',
+      });
     } catch (err: any) {
       setSnackbarType('error');
       setSnackbarMsg(err.message || 'Failed to send OTP. Try again.');

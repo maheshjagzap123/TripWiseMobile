@@ -124,25 +124,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     console.log('[AuthContext] Profile data:', JSON.stringify(profileData, null, 2));
     setIsLoading(true);
     try {
-      const payload: any = { ...profileData };
-      if (tempType === 'email' && tempIdentifier) payload.email = tempIdentifier;
-      if (tempType === 'mobile' && tempIdentifier) payload.mobileNumber = tempIdentifier;
+      // Map gender string -> int enum expected by server
+      const genderMap: Record<string, number> = {
+        Unspecified: 0,
+        Male: 1,
+        Female: 2,
+        Other: 3,
+      };
 
-      console.log('[AuthContext] Calling registerRequest()...');
+      const payload: any = {
+        firstName: profileData.firstName,
+        lastName: profileData.lastName,
+        password: profileData.password,
+        // Identifier — always prefer the verified one from OTP flow
+        email: tempType === 'email' ? tempIdentifier : profileData.email?.trim() || undefined,
+        mobileNumber: tempType === 'mobile' ? tempIdentifier : profileData.mobileNumber?.trim() || undefined,
+        gender: profileData.gender ? genderMap[profileData.gender] : 0,
+        dateOfBirth: profileData.dateOfBirth || undefined,
+        profileImage: profileData.avatar || undefined,
+        // fullName is optional/backwards-compat — send it too
+        fullName: `${profileData.firstName} ${profileData.lastName}`.trim(),
+      };
+
+      console.log('[AuthContext] Calling registerRequest() with payload:', JSON.stringify(payload, null, 2));
       await registerRequest(payload);
       console.log('[AuthContext] registerRequest() succeeded');
 
       const newUser: User = {
-        fullName: payload.fullName || `${payload.firstName || ''} ${payload.lastName || ''}`.trim(),
+        fullName: payload.fullName,
         email: payload.email || '',
         mobileNumber: payload.mobileNumber || '',
-        avatar: payload.avatar,
-        dateOfBirth: payload.dateOfBirth,
-        gender: payload.gender,
-        profession: payload.profession,
-        preferredCurrency: payload.preferredCurrency,
-        city: payload.city,
-        country: payload.country,
+        avatar: profileData.avatar,
+        dateOfBirth: profileData.dateOfBirth,
+        gender: profileData.gender,
+        profession: profileData.profession,
+        preferredCurrency: profileData.preferredCurrency,
+        city: profileData.city,
+        country: profileData.country,
         travelStyle: payload.travelStyle,
         interests: payload.interests,
       };
