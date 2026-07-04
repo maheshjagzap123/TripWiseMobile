@@ -24,6 +24,7 @@ import { TextField } from '../components/TextField';
 import { Button } from '../components/Button';
 import { LoginIllustration } from '../assets/illustrations';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { testPingApi } from '../services/pingTest';
 
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -38,6 +39,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   
   const [submitting, setSubmitting] = useState(false);
   const [inputType, setInputType] = useState<'unknown' | 'email' | 'mobile'>('unknown');
+  const [testingApi, setTestingApi] = useState(false);
 
   const {
     control,
@@ -95,6 +97,15 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       console.error(err);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleTestApi = async () => {
+    setTestingApi(true);
+    try {
+      await testPingApi();
+    } finally {
+      setTestingApi(false);
     }
   };
 
@@ -162,6 +173,17 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                   />
                 )}
               />
+
+              {/* Test API Button */}
+              <TouchableOpacity
+                onPress={handleTestApi}
+                disabled={testingApi}
+                style={[styles.testButton, { borderColor: c.border, opacity: testingApi ? 0.5 : 1 }]}
+              >
+                <Text style={[styles.testButtonText, { color: c.primary }]}>
+                  {testingApi ? '⏳ Testing...' : '🔍 Test API Connection'}
+                </Text>
+              </TouchableOpacity>
 
               {/* Submit / Back Buttons */}
               <View style={styles.actions}>
@@ -238,6 +260,19 @@ const styles = StyleSheet.create({
   form: {
     flex: 1,
     justifyContent: 'flex-start',
+  },
+  testButton: {
+    marginTop: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  testButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   actions: {
     marginTop: 12,
