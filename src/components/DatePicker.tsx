@@ -5,7 +5,7 @@ import {
   TouchableOpacity,
   Modal,
   StyleSheet,
-  SafeAreaView,
+  Platform,
   ScrollView,
 } from 'react-native';
 import { Calendar } from 'lucide-react-native';
@@ -19,6 +19,16 @@ interface DatePickerProps {
   error?: string;
 }
 
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+
+const COLUMN_ITEM_HEIGHT = 44;
+const COLUMNS_HEIGHT = COLUMN_ITEM_HEIGHT * 5; // show ~5 items at once
+
 export const DatePicker: React.FC<DatePickerProps> = ({
   label,
   selectedValue,
@@ -30,39 +40,85 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const c = theme.colors;
   const [modalVisible, setModalVisible] = useState(false);
 
-  // Initial calculation values
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
-  const months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ];
-  const days = Array.from({ length: 31 }, (_, i) => i + 1);
 
-  // Decode selected value or set default to 1995-01-01
-  const initialDate = selectedValue ? new Date(selectedValue) : new Date('1995-01-01');
-  const [selectedDay, setSelectedDay] = useState(initialDate.getDate() || 1);
-  const [selectedMonth, setSelectedMonth] = useState(initialDate.getMonth() || 0); // 0-indexed
-  const [selectedYear, setSelectedYear] = useState(initialDate.getFullYear() || 1995);
+  // Decode selected value or default to 1995-01-01
+  const parseInitial = () => {
+    if (selectedValue) {
+      const d = new Date(selectedValue);
+      if (!isNaN(d.getTime())) {
+        return { day: d.getDate(), month: d.getMonth(), year: d.getFullYear() };
+      }
+    }
+    return { day: 1, month: 0, year: 1995 };
+  };
+
+  const initial = parseInitial();
+  const [selectedDay, setSelectedDay] = useState(initial.day);
+  const [selectedMonth, setSelectedMonth] = useState(initial.month);
+  const [selectedYear, setSelectedYear] = useState(initial.year);
 
   const handleConfirm = () => {
-    // Format Month
     const formattedMonth = String(selectedMonth + 1).padStart(2, '0');
     const formattedDay = String(selectedDay).padStart(2, '0');
-    const dateStr = `${selectedYear}-${formattedMonth}-${formattedDay}`;
-    onDateChange(dateStr);
+    onDateChange(`${selectedYear}-${formattedMonth}-${formattedDay}`);
     setModalVisible(false);
   };
 
   const getFormattedDisplayDate = () => {
     if (!selectedValue) return placeholder;
     const date = new Date(selectedValue);
+    if (isNaN(date.getTime())) return placeholder;
     return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
     });
   };
+
+  const renderColumn = <T extends number | string>(
+    items: T[],
+    selected: T,
+    onSelect: (val: T) => void,
+    flex = 1,
+  ) => (
+    <View style={[styles.column, { flex }]}>
+      <ScrollView
+        style={{ height: COLUMNS_HEIGHT }}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+      >
+        {items.map((item) => {
+          const isSelected = item === selected;
+          return (
+            <TouchableOpacity
+              key={String(item)}
+              onPress={() => onSelect(item)}
+              style={[
+                styles.cell,
+                { height: COLUMN_ITEM_HEIGHT },
+                isSelected && {
+                  backgroundColor: c.transparentBg,
+                  borderRadius: 8,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.cellText,
+                  { color: isSelected ? c.primary : c.text },
+                  isSelected && { fontFamily: theme.typography.fontFamily.bold },
+                ]}
+              >
+                {item}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -124,136 +180,83 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       <Modal
         visible={modalVisible}
         animationType="slide"
-        transparent={true}
+        transparent
+        statusBarTranslucent
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={[styles.modalOverlay, { backgroundColor: c.overlay }]}>
-          <View
+        {/* Tap backdrop to dismiss */}
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={() => setModalVisible(false)}
+        />
+
+        {/* Sheet slides up from bottom */}
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: c.card,
+              borderTopLeftRadius: theme.borderRadius.xl,
+              borderTopRightRadius: theme.borderRadius.xl,
+              borderTopWidth: 1,
+              borderLeftWidth: 1,
+              borderRightWidth: 1,
+              borderColor: c.border,
+            },
+          ]}
+        >
+          {/* Handle bar */}
+          <View style={styles.handleBar}>
+            <View style={[styles.handle, { backgroundColor: c.border }]} />
+          </View>
+
+          {/* Title */}
+          <Text
             style={[
-              styles.modalContent,
+              styles.title,
               {
-                backgroundColor: c.card,
-                borderRadius: theme.borderRadius.xl,
-                borderWidth: 1,
-                borderColor: c.border,
+                color: c.text,
+                fontFamily: theme.typography.fontFamily.bold,
+                fontSize: theme.typography.sizes.lg,
               },
             ]}
           >
-            {/* Header */}
-            <View style={styles.header}>
-              <Text
-                style={[
-                  styles.title,
-                  {
-                    color: c.text,
-                    fontFamily: theme.typography.fontFamily.bold,
-                    fontSize: theme.typography.sizes.lg,
-                  },
-                ]}
-              >
-                Select Date of Birth
+            Date of Birth
+          </Text>
+
+          {/* Column headers */}
+          <View style={styles.columnsHeader}>
+            <Text style={[styles.colHeader, { color: c.textSecondary, flex: 1, textAlign: 'center' }]}>Day</Text>
+            <Text style={[styles.colHeader, { color: c.textSecondary, flex: 2, textAlign: 'center' }]}>Month</Text>
+            <Text style={[styles.colHeader, { color: c.textSecondary, flex: 1, textAlign: 'center' }]}>Year</Text>
+          </View>
+
+          {/* Scrollable columns */}
+          <View style={styles.columnsContainer}>
+            {renderColumn(DAYS, selectedDay, setSelectedDay, 1)}
+            {renderColumn(MONTHS, MONTHS[selectedMonth], (val) => setSelectedMonth(MONTHS.indexOf(val)), 2)}
+            {renderColumn(years, selectedYear, setSelectedYear, 1)}
+          </View>
+
+          {/* Actions */}
+          <View style={[styles.actions, { borderTopColor: c.divider }]}>
+            <TouchableOpacity
+              onPress={() => setModalVisible(false)}
+              style={styles.cancelBtn}
+            >
+              <Text style={{ color: c.textSecondary, fontFamily: theme.typography.fontFamily.medium, fontSize: 15 }}>
+                Cancel
               </Text>
-            </View>
-
-            {/* Selection Columns */}
-            <View style={styles.columnsContainer}>
-              {/* Day column */}
-              <View style={styles.column}>
-                <Text style={[styles.colHeader, { color: c.textSecondary, fontFamily: theme.typography.fontFamily.medium }]}>Day</Text>
-                <ScrollView contentContainerStyle={styles.scrollCol} showsVerticalScrollIndicator={false}>
-                  {days.map((d) => (
-                    <TouchableOpacity
-                      key={d}
-                      onPress={() => setSelectedDay(d)}
-                      style={[
-                        styles.cell,
-                        d === selectedDay && { backgroundColor: c.transparentBg, borderRadius: 8 },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.cellText,
-                          { color: d === selectedDay ? c.primary : c.text },
-                          d === selectedDay && { fontFamily: theme.typography.fontFamily.bold },
-                        ]}
-                      >
-                        {d}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-
-              {/* Month Column */}
-              <View style={[styles.column, { flex: 2 }]}>
-                <Text style={[styles.colHeader, { color: c.textSecondary, fontFamily: theme.typography.fontFamily.medium }]}>Month</Text>
-                <ScrollView contentContainerStyle={styles.scrollCol} showsVerticalScrollIndicator={false}>
-                  {months.map((m, index) => (
-                    <TouchableOpacity
-                      key={m}
-                      onPress={() => setSelectedMonth(index)}
-                      style={[
-                        styles.cell,
-                        index === selectedMonth && { backgroundColor: c.transparentBg, borderRadius: 8 },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.cellText,
-                          { color: index === selectedMonth ? c.primary : c.text },
-                          index === selectedMonth && { fontFamily: theme.typography.fontFamily.bold },
-                        ]}
-                      >
-                        {m}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-
-              {/* Year Column */}
-              <View style={styles.column}>
-                <Text style={[styles.colHeader, { color: c.textSecondary, fontFamily: theme.typography.fontFamily.medium }]}>Year</Text>
-                <ScrollView contentContainerStyle={styles.scrollCol} showsVerticalScrollIndicator={false}>
-                  {years.map((y) => (
-                    <TouchableOpacity
-                      key={y}
-                      onPress={() => setSelectedYear(y)}
-                      style={[
-                        styles.cell,
-                        y === selectedYear && { backgroundColor: c.transparentBg, borderRadius: 8 },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.cellText,
-                          { color: y === selectedYear ? c.primary : c.text },
-                          y === selectedYear && { fontFamily: theme.typography.fontFamily.bold },
-                        ]}
-                      >
-                        {y}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            </View>
-
-            {/* Actions */}
-            <View style={[styles.actions, { borderTopColor: c.divider }]}>
-              <TouchableOpacity
-                onPress={() => setModalVisible(false)}
-                style={styles.actionBtn}
-              >
-                <Text style={{ color: c.textSecondary, fontFamily: theme.typography.fontFamily.medium }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleConfirm}
-                style={[styles.actionBtn, styles.confirmBtn, { backgroundColor: c.primary, borderRadius: theme.borderRadius.md }]}
-              >
-                <Text style={{ color: '#FFFFFF', fontFamily: theme.typography.fontFamily.bold }}>Confirm</Text>
-              </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleConfirm}
+              style={[styles.confirmBtn, { backgroundColor: c.primary, borderRadius: theme.borderRadius.md }]}
+            >
+              <Text style={{ color: '#FFFFFF', fontFamily: theme.typography.fontFamily.bold, fontSize: 15 }}>
+                Confirm
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -278,7 +281,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
   },
-
   valueText: {
     flex: 1,
   },
@@ -286,46 +288,52 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginLeft: 4,
   },
-  modalOverlay: {
+
+  // Modal
+  backdrop: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  modalContent: {
-    width: '100%',
-    maxHeight: 400,
-    overflow: 'hidden',
+  sheet: {
+    paddingBottom: Platform.OS === 'ios' ? 34 : 16, // safe area for iOS home bar
   },
-  header: {
-    padding: 16,
+  handleBar: {
     alignItems: 'center',
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
   },
   title: {
     textAlign: 'center',
+    paddingVertical: 12,
   },
-  columnsContainer: {
-    flex: 1,
+  columnsHeader: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-  },
-  column: {
-    flex: 1,
-    height: '100%',
-    alignItems: 'center',
+    marginBottom: 4,
   },
   colHeader: {
     fontSize: 12,
-    marginBottom: 8,
-    opacity: 0.8,
+    opacity: 0.7,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
-  scrollCol: {
-    paddingBottom: 24,
+  columnsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+  },
+  column: {
+    alignItems: 'center',
   },
   cell: {
-    paddingVertical: 10,
     width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cellText: {
     fontSize: 16,
@@ -333,17 +341,22 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    padding: 12,
+    padding: 16,
     justifyContent: 'flex-end',
     gap: 12,
+    marginTop: 8,
   },
-  actionBtn: {
+  cancelBtn: {
     paddingVertical: 12,
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
   confirmBtn: {
-    minWidth: 100,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 110,
   },
 });

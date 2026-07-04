@@ -3,7 +3,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useAuth } from '../context/AuthContext';
 import { AuthNavigator } from './AuthNavigator';
-import { DashboardScreen } from '../screens/DashboardScreen';
+import { TripDashboardScreen } from '../screens/TripDashboardScreen';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { View, StyleSheet } from 'react-native';
 
@@ -16,7 +16,7 @@ export const AppNavigator: React.FC = () => {
     <NavigationContainer>
       <RootStack.Navigator screenOptions={{ headerShown: false }}>
         {isAuthenticated ? (
-          <RootStack.Screen name="Main" component={DashboardScreen} />
+          <RootStack.Screen name="Main" component={TripDashboardScreen} />
         ) : (
           <RootStack.Screen name="Auth" component={AuthNavigator} />
         )}
