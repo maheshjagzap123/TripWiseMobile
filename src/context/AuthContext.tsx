@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ProfileFormData } from '../schemas/validation';
+import { sendOtp, verifyOtpRequest, registerRequest } from '../services/auth';
 
 export interface User {
   fullName: string;
@@ -33,21 +35,20 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [tempIdentifier, setTempIdentifier] = useState<string>('');
   const [tempType, setTempType] = useState<'email' | 'mobile'>('email');
 
   useEffect(() => {
-    // Simulate reading a token from local storage
+    // Quick check for existing token (non-blocking)
     const checkToken = async () => {
       try {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        // For demonstration: not authenticated initially
-        setIsAuthenticated(false);
+        const token = await AsyncStorage.getItem('auth_token');
+        if (token) {
+          setIsAuthenticated(true);
+        }
       } catch (e) {
-        console.error(e);
-      } finally {
-        setIsLoading(false);
+        // ignore
       }
     };
     checkToken();
@@ -55,68 +56,92 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (identifier: string) => {
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setTempIdentifier(identifier);
-    const isEmail = identifier.includes('@');
-    setTempType(isEmail ? 'email' : 'mobile');
-    setIsLoading(false);
-    return { success: true };
+    try {
+      setTempIdentifier(identifier);
+      const isEmail = identifier.includes('@');
+      setTempType(isEmail ? 'email' : 'mobile');
+
+      await sendOtp(identifier);
+      return { success: true };
+    } catch (e: any) {
+      throw new Error(e.message || 'Failed to send OTP');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const verifyOtp = async (otp: string) => {
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsLoading(false);
+    try {
+      const resp = await verifyOtpRequest(tempIdentifier, otp);
 
-    // Mock validation rules:
-    // 111111 = Registered user
-    // 222222 = New user
-    // Anything else = Error code
-    if (otp === '111111') {
-      const isEmail = tempIdentifier.includes('@');
-      const mockUser: User = {
-        fullName: 'Alex Mercer',
-        email: isEmail ? tempIdentifier : 'alex.mercer@gmail.com',
-        mobileNumber: isEmail ? '+919876543210' : tempIdentifier,
-        avatar: 'AM',
-        dateOfBirth: '1995-08-15',
-        gender: 'Male',
-        profession: 'Digital Nomad',
-        preferredCurrency: 'USD',
-        city: 'San Francisco',
-        country: 'United States',
-        travelStyle: 'Adventure',
-        interests: ['Mountains', 'Road Trips', 'Photography'],
-      };
-      setUser(mockUser);
-      setIsAuthenticated(true);
-      return { success: true, isNewUser: false };
-    } else if (otp === '222222') {
-      return { success: true, isNewUser: true };
-    } else {
+      if (resp.status === 'authenticated') {
+        if (resp.token) {
+          await AsyncStorage.setItem('auth_token', resp.token);
+        }
+        if (resp.user) {
+          setUser(resp.user as User);
+        }
+        setIsAuthenticated(true);
+        return { success: true, isNewUser: false };
+      }
+
+      if (resp.status === 'partial' || resp.status === 'register') {
+        return { success: true, isNewUser: true };
+      }
+
       throw new Error('Invalid verification code. Please try again.');
+    } catch (e: any) {
+      throw new Error(e.message || 'OTP verification failed');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const completeProfile = async (profileData: ProfileFormData) => {
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    const mockUser: User = {
-      ...profileData,
-    };
-    setUser(mockUser);
-    setIsAuthenticated(true);
-    setIsLoading(false);
-    return { success: true };
+    try {
+      const payload: any = { ...profileData };
+      if (tempType === 'email' && tempIdentifier) payload.email = tempIdentifier;
+      if (tempType === 'mobile' && tempIdentifier) payload.mobileNumber = tempIdentifier;
+
+      await registerRequest(payload);
+
+      const newUser: User = {
+        fullName: payload.fullName || `${payload.firstName || ''} ${payload.lastName || ''}`.trim(),
+        email: payload.email || '',
+        mobileNumber: payload.mobileNumber || '',
+        avatar: payload.avatar,
+        dateOfBirth: payload.dateOfBirth,
+        gender: payload.gender,
+        profession: payload.profession,
+        preferredCurrency: payload.preferredCurrency,
+        city: payload.city,
+        country: payload.country,
+        travelStyle: payload.travelStyle,
+        interests: payload.interests,
+      };
+
+      setUser(newUser);
+      setIsAuthenticated(true);
+      return { success: true };
+    } catch (e: any) {
+      throw new Error(e.message || 'Failed to complete profile');
+    } finally {
+      setIsLoading(false)
+    }
   };
 
   const logout = async () => {
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setUser(null);
-    setIsAuthenticated(false);
-    setTempIdentifier('');
-    setIsLoading(false);
+    try {
+      await AsyncStorage.removeItem('auth_token');
+      setUser(null);
+      setIsAuthenticated(false);
+      setTempIdentifier('');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

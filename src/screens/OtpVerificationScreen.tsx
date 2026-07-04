@@ -33,7 +33,7 @@ export const OtpVerificationScreen: React.FC<Props> = ({ route, navigation }) =>
   const { identifier, type } = route.params;
   const { theme } = useTheme();
   const c = theme.colors;
-  const { verifyOtp } = useAuth();
+  const { verifyOtp, login } = useAuth();
 
   const [otpCode, setOtpCode] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -116,13 +116,19 @@ export const OtpVerificationScreen: React.FC<Props> = ({ route, navigation }) =>
     }
   };
 
-  const handleResend = () => {
+  const handleResend = async () => {
     if (!canResend) return;
-    // Mock code resent successfully
-    setSnackbarType('success');
-    setSnackbarMsg('A new verification code was sent.');
-    setSnackbarVisible(true);
-    startTimer();
+    try {
+      await login(identifier);
+      setSnackbarType('success');
+      setSnackbarMsg('A new verification code was sent.');
+      setSnackbarVisible(true);
+      startTimer();
+    } catch (err: any) {
+      setSnackbarType('error');
+      setSnackbarMsg(err.message || 'Failed to resend verification code.');
+      setSnackbarVisible(true);
+    }
   };
 
   const handleCodeFilled = (code: string) => {
