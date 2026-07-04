@@ -25,7 +25,7 @@ interface AuthContextType {
   tempIdentifier: string;
   tempType: 'email' | 'mobile';
   login: (identifier: string) => Promise<{ success: boolean }>;
-  verifyOtp: (otp: string) => Promise<{ success: boolean; isNewUser: boolean }>;
+  verifyOtp: (otp: string) => Promise<{ success: boolean; isNewUser: boolean; nextStep: 'dashboard' | 'completeProfile' }>;
   completeProfile: (profileData: ProfileFormData) => Promise<{ success: boolean }>;
   logout: () => Promise<void>;
 }
@@ -40,30 +40,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [tempType, setTempType] = useState<'email' | 'mobile'>('email');
 
   useEffect(() => {
-    // Quick check for existing token (non-blocking)
+    console.log('[AuthContext] Checking for existing token...');
     const checkToken = async () => {
       try {
         const token = await AsyncStorage.getItem('auth_token');
+        console.log('[AuthContext] Token found:', !!token);
         if (token) {
           setIsAuthenticated(true);
         }
       } catch (e) {
-        // ignore
+        console.log('[AuthContext] Error checking token:', e);
       }
     };
     checkToken();
   }, []);
 
   const login = async (identifier: string) => {
+    console.log('[AuthContext] >>> login() called with identifier:', identifier);
     setIsLoading(true);
     try {
       setTempIdentifier(identifier);
       const isEmail = identifier.includes('@');
       setTempType(isEmail ? 'email' : 'mobile');
+      console.log('[AuthContext] Detected type:', isEmail ? 'email' : 'mobile');
 
+      console.log('[AuthContext] Calling sendOtp()...');
       await sendOtp(identifier);
+      console.log('[AuthContext] sendOtp() succeeded');
+      
+      console.log('[AuthContext] <<< login() returning success');
       return { success: true };
     } catch (e: any) {
+      console.log('[AuthContext] ❌ login() error:', e.message);
       throw new Error(e.message || 'Failed to send OTP');
     } finally {
       setIsLoading(false);
@@ -71,27 +79,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const verifyOtp = async (otp: string) => {
+    console.log('[AuthContext] >>> verifyOtp() called with otp:', otp);
+    console.log('[AuthContext] Using tempIdentifier:', tempIdentifier);
     setIsLoading(true);
     try {
+      console.log('[AuthContext] Calling verifyOtpRequest()...');
       const resp = await verifyOtpRequest(tempIdentifier, otp);
+      console.log('[AuthContext] verifyOtpRequest() returned:', JSON.stringify(resp, null, 2));
 
       if (resp.status === 'authenticated') {
+        console.log('[AuthContext] Status is authenticated');
         if (resp.token) {
+          console.log('[AuthContext] Saving token to AsyncStorage');
           await AsyncStorage.setItem('auth_token', resp.token);
         }
         if (resp.user) {
+          console.log('[AuthContext] Setting user:', resp.user);
           setUser(resp.user as User);
         }
+        console.log('[AuthContext] Setting isAuthenticated = true');
         setIsAuthenticated(true);
-        return { success: true, isNewUser: false };
+        console.log('[AuthContext] <<< verifyOtp() returning dashboard');
+        return { success: true, isNewUser: false, nextStep: 'dashboard' as const };
       }
 
       if (resp.status === 'partial' || resp.status === 'register') {
-        return { success: true, isNewUser: true };
+        console.log('[AuthContext] Status is', resp.status, '- new user flow');
+        console.log('[AuthContext] <<< verifyOtp() returning completeProfile');
+        return { success: true, isNewUser: true, nextStep: 'completeProfile' as const };
       }
 
+      console.log('[AuthContext] ❌ Invalid status:', resp.status);
       throw new Error('Invalid verification code. Please try again.');
     } catch (e: any) {
+      console.log('[AuthContext] ❌ verifyOtp() error:', e.message);
       throw new Error(e.message || 'OTP verification failed');
     } finally {
       setIsLoading(false);
@@ -99,13 +120,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const completeProfile = async (profileData: ProfileFormData) => {
+    console.log('[AuthContext] >>> completeProfile() called');
+    console.log('[AuthContext] Profile data:', JSON.stringify(profileData, null, 2));
     setIsLoading(true);
     try {
       const payload: any = { ...profileData };
       if (tempType === 'email' && tempIdentifier) payload.email = tempIdentifier;
       if (tempType === 'mobile' && tempIdentifier) payload.mobileNumber = tempIdentifier;
 
+      console.log('[AuthContext] Calling registerRequest()...');
       await registerRequest(payload);
+      console.log('[AuthContext] registerRequest() succeeded');
 
       const newUser: User = {
         fullName: payload.fullName || `${payload.firstName || ''} ${payload.lastName || ''}`.trim(),
@@ -122,10 +147,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         interests: payload.interests,
       };
 
+      console.log('[AuthContext] Setting user:', newUser);
       setUser(newUser);
+      console.log('[AuthContext] Setting isAuthenticated = true');
       setIsAuthenticated(true);
+      console.log('[AuthContext] <<< completeProfile() returning success');
       return { success: true };
     } catch (e: any) {
+      console.log('[AuthContext] ❌ completeProfile() error:', e.message);
       throw new Error(e.message || 'Failed to complete profile');
     } finally {
       setIsLoading(false)
@@ -133,12 +162,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    console.log('[AuthContext] >>> logout() called');
     setIsLoading(true);
     try {
       await AsyncStorage.removeItem('auth_token');
       setUser(null);
       setIsAuthenticated(false);
       setTempIdentifier('');
+      console.log('[AuthContext] <<< logout() completed');
     } finally {
       setIsLoading(false);
     }

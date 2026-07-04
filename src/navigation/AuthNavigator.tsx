@@ -8,7 +8,6 @@ import { WelcomeScreen } from '../screens/WelcomeScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { OtpVerificationScreen } from '../screens/OtpVerificationScreen';
 import { CompleteProfileScreen } from '../screens/CompleteProfileScreen';
-import { DashboardScreen } from '../screens/DashboardScreen';
 
 const Stack = createStackNavigator<AuthStackParamList>();
 
@@ -18,7 +17,7 @@ export const AuthNavigator: React.FC = () => {
       initialRouteName="Splash"
       screenOptions={{
         headerShown: false,
-        cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS, // Premium slide transitions
+        cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS,
       }}
     >
       <Stack.Screen name="Splash" component={SplashScreen} />
@@ -26,7 +25,6 @@ export const AuthNavigator: React.FC = () => {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="OtpVerification" component={OtpVerificationScreen} />
       <Stack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
-      <Stack.Screen name="Dashboard" component={DashboardScreen} />
     </Stack.Navigator>
   );
 };

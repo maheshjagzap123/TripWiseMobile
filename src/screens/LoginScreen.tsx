@@ -25,6 +25,7 @@ import { Button } from '../components/Button';
 import { LoginIllustration } from '../assets/illustrations';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { testPingApi } from '../services/pingTest';
+import { Snackbar, SnackbarType } from '../components/Snackbar';
 
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -40,6 +41,9 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [submitting, setSubmitting] = useState(false);
   const [inputType, setInputType] = useState<'unknown' | 'email' | 'mobile'>('unknown');
   const [testingApi, setTestingApi] = useState(false);
+  const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const [snackbarMsg, setSnackbarMsg] = useState('');
+  const [snackbarType, setSnackbarType] = useState<SnackbarType>('info');
 
   const {
     control,
@@ -85,16 +89,27 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const onSubmit = async (data: LoginFormData) => {
+    const normalizedIdentifier = data.identifier.trim();
     setSubmitting(true);
     try {
-      await login(data.identifier.trim());
-      // Navigate to OTP Verification
-      navigation.navigate('OtpVerification', {
-        identifier: data.identifier.trim(),
-        type: inputType === 'mobile' ? 'mobile' : 'email',
-      });
-    } catch (err) {
-      console.error(err);
+      await login(normalizedIdentifier);
+      
+      // Show success message
+      setSnackbarType('success');
+      setSnackbarMsg('OTP sent successfully! Check your email.');
+      setSnackbarVisible(true);
+
+      // Redirect to OTP screen after 1.5 seconds
+      setTimeout(() => {
+        navigation.replace('OtpVerification', {
+          identifier: normalizedIdentifier,
+          type: inputType === 'mobile' ? 'mobile' : 'email',
+        });
+      }, 1500);
+    } catch (err: any) {
+      setSnackbarType('error');
+      setSnackbarMsg(err.message || 'Failed to send OTP. Try again.');
+      setSnackbarVisible(true);
     } finally {
       setSubmitting(false);
     }
@@ -212,6 +227,14 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
+
+      {/* Snackbar for feedback */}
+      <Snackbar
+        visible={snackbarVisible}
+        message={snackbarMsg}
+        type={snackbarType}
+        onDismiss={() => setSnackbarVisible(false)}
+      />
     </SafeAreaView>
   );
 };

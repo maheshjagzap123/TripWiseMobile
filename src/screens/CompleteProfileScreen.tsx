@@ -102,11 +102,7 @@ export const CompleteProfileScreen: React.FC<any> = ({ navigation }) => {
 
   const handleSuccessClose = () => {
     setSuccessVisible(false);
-    // Routing to dashboard is handled by Root Stack switcher in AppNavigator,
-    // but in case it is within stack, go to Dashboard:
-    if (navigation && navigation.navigate) {
-      navigation.navigate('Dashboard');
-    }
+    // AppNavigator will auto-redirect to Dashboard when isAuthenticated becomes true
   };
 
   return (

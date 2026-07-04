@@ -97,14 +97,10 @@ export const OtpVerificationScreen: React.FC<Props> = ({ route, navigation }) =>
     try {
       const result = await verifyOtp(codeToSubmit);
       if (result.success) {
-        if (result.isNewUser) {
-          // Route to complete profile screen
+        if (result.nextStep === 'completeProfile') {
           navigation.navigate('CompleteProfile');
-        } else {
-          // Already registered, context state triggers Root Navigator to Dashboard.
-          // Fallback navigation in case stack navigation is needed:
-          navigation.navigate('Dashboard');
         }
+        // If nextStep is 'dashboard', AppNavigator will auto-redirect when isAuthenticated becomes true
       }
     } catch (err: any) {
       setHasError(true);
