@@ -1,11 +1,20 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
+import { LogOut } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
 
 interface DashboardHeaderProps {
   userName: string;
   avatarLabel: string;
   onAvatarPress?: () => void;
+  onLogoutPress?: () => void;
+  loggingOut?: boolean;
 }
 
 const getGreeting = (): string => {
@@ -19,6 +28,8 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   userName,
   avatarLabel,
   onAvatarPress,
+  onLogoutPress,
+  loggingOut = false,
 }) => {
   const { theme } = useTheme();
   const c = theme.colors;
@@ -28,6 +39,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
   return (
     <View style={styles.container}>
+      {/* Left: greeting + name */}
       <View style={styles.textBlock}>
         <Text
           style={[
@@ -56,32 +68,56 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </Text>
       </View>
 
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={onAvatarPress}
-        style={[
-          styles.avatar,
-          {
-            backgroundColor: isEmoji
-              ? (theme.dark ? '#334155' : '#F1F5F9')
-              : c.primary,
-            borderColor: c.border,
-          },
-        ]}
-      >
-        <Text
+      {/* Right: avatar + logout */}
+      <View style={styles.rightBlock}>
+        {/* Logout button */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={onLogoutPress}
+          disabled={loggingOut}
           style={[
-            styles.avatarText,
+            styles.logoutBtn,
             {
-              fontSize: isEmoji ? 26 : 18,
-              color: isEmoji ? c.text : '#FFFFFF',
-              fontFamily: theme.typography.fontFamily.bold,
+              backgroundColor: theme.dark ? '#2D1A1A' : '#FEF2F2',
+              borderColor: theme.dark ? '#7F1D1D' : '#FECACA',
             },
           ]}
         >
-          {avatarLabel}
-        </Text>
-      </TouchableOpacity>
+          {loggingOut ? (
+            <ActivityIndicator size={16} color={c.danger} />
+          ) : (
+            <LogOut size={17} color={c.danger} strokeWidth={2} />
+          )}
+        </TouchableOpacity>
+
+        {/* Avatar */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={onAvatarPress}
+          style={[
+            styles.avatar,
+            {
+              backgroundColor: isEmoji
+                ? (theme.dark ? '#334155' : '#F1F5F9')
+                : c.primary,
+              borderColor: c.border,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.avatarText,
+              {
+                fontSize: isEmoji ? 24 : 17,
+                color: isEmoji ? c.text : '#FFFFFF',
+                fontFamily: theme.typography.fontFamily.bold,
+              },
+            ]}
+          >
+            {avatarLabel}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -97,7 +133,7 @@ const styles = StyleSheet.create({
   },
   textBlock: {
     flex: 1,
-    marginRight: 16,
+    marginRight: 12,
   },
   greeting: {
     fontSize: 13,
@@ -111,6 +147,19 @@ const styles = StyleSheet.create({
   },
   sub: {
     fontSize: 13,
+  },
+  rightBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  logoutBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   avatar: {
     width: 52,

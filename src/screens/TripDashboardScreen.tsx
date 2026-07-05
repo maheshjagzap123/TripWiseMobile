@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { TripCard } from '../components/dashboard/TripCard';
 import { EmptyState } from '../components/dashboard/EmptyState';
 import { FloatingButton } from '../components/dashboard/FloatingButton';
 import { BottomNavigation, BottomTab } from '../components/dashboard/BottomNavigation';
+import { ConfirmationDialog } from '../components/ConfirmationDialog';
 
 // Mock data
 import { mockTrips, tripStats, Trip } from '../data/mockTrips';
@@ -26,9 +27,19 @@ import { mockTrips, tripStats, Trip } from '../data/mockTrips';
 export const TripDashboardScreen: React.FC = () => {
   const { theme, isDark } = useTheme();
   const c = theme.colors;
-  const { user } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const [activeTab, setActiveTab] = useState<BottomTab>('Trips');
+  const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Guard: if somehow we land here with no user, clear the stale token
+  // and let AppNavigator redirect back to Auth automatically.
+  useEffect(() => {
+    if (isAuthenticated && !user) {
+      logout();
+    }
+  }, [isAuthenticated, user]);
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
   const getAvatarLabel = (): string => {
@@ -40,12 +51,23 @@ export const TripDashboardScreen: React.FC = () => {
   };
 
   const handleTripPress = (trip: Trip) => {
-    // Navigation to trip detail will be wired up in a later phase
     console.log('Trip pressed:', trip.tripName);
   };
 
   const handleCreateTrip = () => {
     console.log('Create Trip');
+  };
+
+  const handleLogoutConfirm = async () => {
+    setLogoutDialogVisible(false);
+    setLoggingOut(true);
+    try {
+      await logout();
+      // AppNavigator will automatically switch to Auth stack once
+      // isAuthenticated becomes false — no explicit navigation needed.
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   // ── Render ───────────────────────────────────────────────────────────────────
@@ -57,6 +79,8 @@ export const TripDashboardScreen: React.FC = () => {
       <DashboardHeader
         userName={user?.fullName ?? 'Traveler'}
         avatarLabel={getAvatarLabel()}
+        onLogoutPress={() => setLogoutDialogVisible(true)}
+        loggingOut={loggingOut}
       />
 
       {/* ── Search ─────────────────────────────────────────────────────────── */}
@@ -121,7 +145,6 @@ export const TripDashboardScreen: React.FC = () => {
           ))
         )}
 
-        {/* Bottom padding so FAB doesn't overlap last card */}
         <View style={{ height: 100 }} />
       </ScrollView>
 
@@ -130,6 +153,18 @@ export const TripDashboardScreen: React.FC = () => {
 
       {/* ── Bottom Navigation ──────────────────────────────────────────────── */}
       <BottomNavigation activeTab={activeTab} onTabPress={setActiveTab} />
+
+      {/* ── Logout Confirmation ────────────────────────────────────────────── */}
+      <ConfirmationDialog
+        visible={logoutDialogVisible}
+        title="Sign Out"
+        message="Are you sure you want to sign out of TripWise?"
+        confirmTitle="Sign Out"
+        cancelTitle="Cancel"
+        isDanger
+        onConfirm={handleLogoutConfirm}
+        onCancel={() => setLogoutDialogVisible(false)}
+      />
     </SafeAreaView>
   );
 };
