@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,8 +6,10 @@ import {
   SafeAreaView,
   ScrollView,
   StatusBar,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
-import { Map, Clock, CheckCircle } from 'lucide-react-native';
+import { Map, Clock, CheckCircle, AlertCircle } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -21,8 +23,13 @@ import { FloatingButton } from '../components/dashboard/FloatingButton';
 import { BottomNavigation, BottomTab } from '../components/dashboard/BottomNavigation';
 import { ConfirmationDialog } from '../components/ConfirmationDialog';
 
-// Mock data
-import { mockTrips, tripStats, Trip } from '../data/mockTrips';
+// API service
+import {
+  getTripSummary,
+  getTripList,
+  TripSummary,
+  TripItem,
+} from '../services/trips';
 
 export const TripDashboardScreen: React.FC = () => {
   const { theme, isDark } = useTheme();
@@ -33,15 +40,55 @@ export const TripDashboardScreen: React.FC = () => {
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Guard: if somehow we land here with no user, clear the stale token
-  // and let AppNavigator redirect back to Auth automatically.
+  // ── Data state ───────────────────────────────────────────────────────────────
+  const [summary, setSummary] = useState<TripSummary>({
+    totalTrips: 0,
+    upcomingTrips: 0,
+    completedTrips: 0,
+    cancelledTrips: 0,
+  });
+  const [trips, setTrips] = useState<TripItem[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // ── Auth guard ───────────────────────────────────────────────────────────────
   useEffect(() => {
     if (isAuthenticated && !user) {
       logout();
     }
   }, [isAuthenticated, user]);
 
-  // ── Helpers ─────────────────────────────────────────────────────────────────
+  // ── Fetch dashboard data ─────────────────────────────────────────────────────
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoadingData(true);
+    setError(null);
+    try {
+      const [summaryData, listData] = await Promise.all([
+        getTripSummary(),
+        getTripList({ page: 1, pageSize: 10 }),
+      ]);
+      setSummary(summaryData);
+      setTrips(listData.items);
+    } catch (err: any) {
+      console.log('[Dashboard] fetch error:', err.message);
+      setError(err.message || 'Failed to load dashboard. Pull down to retry.');
+    } finally {
+      setLoadingData(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchDashboard(true);
+  };
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
   const getAvatarLabel = (): string => {
     if (user?.avatar) return user.avatar;
     if (!user?.fullName) return 'TW';
@@ -50,11 +97,12 @@ export const TripDashboardScreen: React.FC = () => {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
-  const handleTripPress = (trip: Trip) => {
+  const handleTripPress = (trip: TripItem) => {
     console.log('Trip pressed:', trip.tripName);
   };
 
   const handleCreateTrip = () => {
+    // Wired up in next phase
     console.log('Create Trip');
   };
 
@@ -63,12 +111,42 @@ export const TripDashboardScreen: React.FC = () => {
     setLoggingOut(true);
     try {
       await logout();
-      // AppNavigator will automatically switch to Auth stack once
-      // isAuthenticated becomes false — no explicit navigation needed.
     } finally {
       setLoggingOut(false);
     }
   };
+
+  // ── Loading skeleton ─────────────────────────────────────────────────────────
+  if (loadingData) {
+    return (
+      <SafeAreaView style={[styles.root, { backgroundColor: c.background }]}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <DashboardHeader
+          userName={user?.fullName ?? 'Traveler'}
+          avatarLabel={getAvatarLabel()}
+          onLogoutPress={() => setLogoutDialogVisible(true)}
+          loggingOut={loggingOut}
+        />
+        <View style={styles.centerState}>
+          <ActivityIndicator size="large" color={c.primary} />
+          <Text style={[styles.loadingText, { color: c.textMuted, fontFamily: theme.typography.fontFamily.regular }]}>
+            Loading your trips...
+          </Text>
+        </View>
+        <BottomNavigation activeTab={activeTab} onTabPress={setActiveTab} />
+        <ConfirmationDialog
+          visible={logoutDialogVisible}
+          title="Sign Out"
+          message="Are you sure you want to sign out of TripWise?"
+          confirmTitle="Sign Out"
+          cancelTitle="Cancel"
+          isDanger
+          onConfirm={handleLogoutConfirm}
+          onCancel={() => setLogoutDialogVisible(false)}
+        />
+      </SafeAreaView>
+    );
+  }
 
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
@@ -91,26 +169,44 @@ export const TripDashboardScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={c.primary}
+            colors={[c.primary]}
+          />
+        }
       >
+        {/* Error banner */}
+        {error && (
+          <View style={[styles.errorBanner, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
+            <AlertCircle size={16} color={c.danger} style={{ marginRight: 8 }} />
+            <Text style={[styles.errorText, { color: c.danger, fontFamily: theme.typography.fontFamily.regular }]}>
+              {error}
+            </Text>
+          </View>
+        )}
+
         {/* Quick Stats */}
         <View style={styles.statsRow}>
           <StatsCard
             icon={<Map size={18} color={c.primary} strokeWidth={2} />}
-            value={tripStats.total}
+            value={summary.totalTrips}
             label="Trips"
             accentColor={c.primary}
           />
           <View style={styles.statGap} />
           <StatsCard
             icon={<Clock size={18} color="#0EA5E9" strokeWidth={2} />}
-            value={tripStats.upcoming}
+            value={summary.upcomingTrips}
             label="Upcoming"
             accentColor="#0EA5E9"
           />
           <View style={styles.statGap} />
           <StatsCard
             icon={<CheckCircle size={18} color={c.success} strokeWidth={2} />}
-            value={tripStats.completed}
+            value={summary.completedTrips}
             label="Completed"
             accentColor={c.success}
           />
@@ -137,10 +233,10 @@ export const TripDashboardScreen: React.FC = () => {
         </View>
 
         {/* Trip list or empty state */}
-        {mockTrips.length === 0 ? (
+        {trips.length === 0 ? (
           <EmptyState onCreatePress={handleCreateTrip} />
         ) : (
-          mockTrips.map((trip) => (
+          trips.map((trip) => (
             <TripCard key={trip.id} trip={trip} onPress={handleTripPress} />
           ))
         )}
@@ -173,10 +269,32 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  centerState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 14,
+  },
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 24,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 18,
   },
   statsRow: {
     flexDirection: 'row',

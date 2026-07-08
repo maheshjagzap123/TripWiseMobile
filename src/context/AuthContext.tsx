@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ProfileFormData } from '../schemas/validation';
 import { sendOtp, verifyOtpRequest, registerRequest } from '../services/auth';
+import { getMyProfile } from '../services/trips';
 
 export interface User {
   fullName: string;
@@ -46,6 +47,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const token = await AsyncStorage.getItem('auth_token');
         console.log('[AuthContext] Token found:', !!token);
         if (token) {
+          // Re-hydrate user profile from server so dashboard has real data
+          try {
+            const profile = await getMyProfile();
+            const genderLabel = ['Unspecified', 'Male', 'Female', 'Other'];
+            const hydratedUser: User = {
+              fullName: profile.fullName ?? `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim(),
+              email: profile.email ?? '',
+              mobileNumber: profile.mobileNumber ?? '',
+              avatar: profile.profileImageUrl ?? undefined,
+              dateOfBirth: profile.dateOfBirth ?? undefined,
+              gender: genderLabel[profile.gender] ?? 'Unspecified',
+              preferredCurrency: profile.preferredCurrency ?? undefined,
+              city: profile.city ?? undefined,
+              country: profile.country ?? undefined,
+              travelStyle: profile.travelStyle ?? undefined,
+              interests: profile.interests ?? undefined,
+            };
+            setUser(hydratedUser);
+            console.log('[AuthContext] User re-hydrated from /api/users/me');
+          } catch (profileErr) {
+            // Token may be expired — clear it and force re-login
+            console.log('[AuthContext] Failed to re-hydrate profile, clearing token:', profileErr);
+            await AsyncStorage.removeItem('auth_token');
+            return;
+          }
           setIsAuthenticated(true);
         }
       } catch (e) {

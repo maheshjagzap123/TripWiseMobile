@@ -8,11 +8,11 @@ import {
 } from 'react-native';
 import { MapPin, Calendar, Users, Wallet } from 'lucide-react-native';
 import { useTheme } from '../../theme/ThemeContext';
-import { Trip, TripStatus } from '../../data/mockTrips';
+import { TripItem, TripStatus } from '../../services/trips';
 
 interface TripCardProps {
-  trip: Trip;
-  onPress?: (trip: Trip) => void;
+  trip: TripItem;
+  onPress?: (trip: TripItem) => void;
 }
 
 const STATUS_CONFIG: Record<TripStatus, { label: string; bg: string; text: string }> = {
@@ -24,6 +24,18 @@ const STATUS_CONFIG: Record<TripStatus, { label: string; bg: string; text: strin
 const formatCurrency = (amount: number, currency = '₹') => {
   if (amount === 0) return 'N/A';
   return `${currency}${amount.toLocaleString('en-IN')}`;
+};
+
+const formatDate = (iso: string): string => {
+  try {
+    return new Date(iso).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return iso;
+  }
 };
 
 export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
@@ -47,11 +59,17 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
     >
       {/* Cover Image */}
       <View style={styles.imageContainer}>
-        <Image
-          source={{ uri: trip.coverImage }}
-          style={styles.image}
-          resizeMode="cover"
-        />
+        {trip.coverImageUrl ? (
+          <Image
+            source={{ uri: trip.coverImageUrl }}
+            style={styles.image}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.image, styles.imagePlaceholder, { backgroundColor: c.divider }]}>
+            <MapPin size={32} color={c.textMuted} strokeWidth={1.2} />
+          </View>
+        )}
         {/* Status badge over image */}
         <View
           style={[
@@ -102,7 +120,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
               style={[styles.metaText, { color: c.textMuted, fontFamily: theme.typography.fontFamily.regular }]}
               numberOfLines={1}
             >
-              {trip.startDate} – {trip.endDate}
+              {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
             </Text>
           </View>
         </View>
@@ -157,6 +175,10 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
+  },
+  imagePlaceholder: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   statusBadge: {
     position: 'absolute',
