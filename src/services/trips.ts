@@ -1,19 +1,14 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { FUNCTIONS_URL, ANON_KEY } from "../lib/supabase";
 
-// ─── Base config ─────────────────────────────────────────────────────────────
-const HOST = '172.20.10.2';
-const PORT = 5091;
-const BASE_URL = `http://${HOST}:${PORT}/api`;
-
-// ─── Shared types ─────────────────────────────────────────────────────────────
-export type TripStatus = 'Upcoming' | 'Completed' | 'Cancelled';
+export type TripStatus = "upcoming" | "completed" | "cancelled";
 
 export interface TripItem {
   id: string;
   tripName: string;
   destination: string;
-  startDate: string;       // ISO 8601
-  endDate: string;         // ISO 8601
+  startDate: string;
+  endDate: string;
   status: TripStatus;
   memberCount: number;
   totalExpense: number;
@@ -57,99 +52,62 @@ export interface UserProfile {
 export interface CreateTripRequest {
   tripName: string;
   destination: string;
-  startDate: string;   // ISO 8601
-  endDate: string;     // ISO 8601
+  startDate: string;
+  endDate: string;
   coverImageUrl?: string;
 }
 
-// ─── HTTP helper ──────────────────────────────────────────────────────────────
-async function request<T = any>(
-  method: string,
-  path: string,
-  body?: object,
-): Promise<T> {
-  const url = `${BASE_URL}${path}`;
-  const token = await AsyncStorage.getItem('auth_token');
+async function callTripsApi<T = any>(method: string, path: string, body?: object): Promise<T> {
+  const token = await AsyncStorage.getItem("auth_token");
+  console.log('[Trips API] Token present:', !!token);
+  
+  if (!token) throw new Error("Not authenticated");
 
-  console.log(`\n[trips] 📤 ${method} ${url}`);
-  if (body) console.log('[trips] Body:', JSON.stringify(body));
+  const url = `${FUNCTIONS_URL}/trips${path}`;
+  console.log('[Trips API] Request:', { method, url, body });
+  
+  const res = await fetch(url, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${token}`,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-
-  try {
-    const response = await fetch(url, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-
-    console.log('[trips] Status:', response.status);
-    const text = await response.text();
-
-    let payload: any = null;
-    if (text) {
-      try {
-        payload = JSON.parse(text);
-      } catch {
-        payload = null;
-      }
-    }
-
-    // Unwrap ApiResponse<T> envelope
-    if (payload && typeof payload === 'object' && 'success' in payload) {
-      if (payload.success) {
-        console.log('[trips] ✅ Success');
-        return payload.data as T;
-      }
-      console.log('[trips] ❌ API error:', payload.error);
-      throw new Error(payload.error || 'Request failed');
-    }
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    return payload as T;
-  } catch (err: any) {
-    console.log('[trips] ❌ FETCH ERROR:', err.message);
-    throw err;
-  }
+  console.log('[Trips API] Response status:', res.status);
+  
+  const payload = await res.json();
+  console.log('[Trips API] Response payload:', payload);
+  
+  if (payload.success) return payload.data as T;
+  throw new Error(payload.error || payload.message || "Request failed");
 }
 
-// ─── Public API functions ─────────────────────────────────────────────────────
+export async function getMyProfile(): Promise<UserProfile> {
+  return callTripsApi<UserProfile>("GET", "/me");
+}
 
-/** GET /api/trips/summary */
 export async function getTripSummary(): Promise<TripSummary> {
-  return request<TripSummary>('GET', '/trips/summary');
+  return callTripsApi<TripSummary>("GET", "/summary");
 }
 
-/** GET /api/trips?page=&pageSize=&status=&search= */
 export async function getTripList(params?: {
   page?: number;
   pageSize?: number;
-  status?: TripStatus | '';
+  status?: TripStatus | "";
   search?: string;
 }): Promise<TripListResponse> {
   const qs = new URLSearchParams();
-  if (params?.page)     qs.set('page',     String(params.page));
-  if (params?.pageSize) qs.set('pageSize', String(params.pageSize));
-  if (params?.status)   qs.set('status',   params.status);
-  if (params?.search)   qs.set('search',   params.search);
-
-  const query = qs.toString() ? `?${qs.toString()}` : '';
-  return request<TripListResponse>('GET', `/trips${query}`);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.pageSize) qs.set("pageSize", String(params.pageSize));
+  if (params?.status) qs.set("status", params.status);
+  if (params?.search) qs.set("search", params.search);
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  return callTripsApi<TripListResponse>("GET", `/${query}`);
 }
 
-/** POST /api/trips */
 export async function createTrip(data: CreateTripRequest): Promise<TripItem> {
-  return request<TripItem>('POST', '/trips', data);
-}
-
-/** GET /api/users/me */
-export async function getMyProfile(): Promise<UserProfile> {
-  return request<UserProfile>('GET', '/users/me');
+  return callTripsApi<TripItem>("POST", "/", data);
 }

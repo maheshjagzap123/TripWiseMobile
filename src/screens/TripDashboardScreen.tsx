@@ -22,6 +22,9 @@ import { EmptyState } from '../components/dashboard/EmptyState';
 import { FloatingButton } from '../components/dashboard/FloatingButton';
 import { BottomNavigation, BottomTab } from '../components/dashboard/BottomNavigation';
 import { ConfirmationDialog } from '../components/ConfirmationDialog';
+import { webScrollViewStyle, webScrollContentStyle } from '../utils/webStyles';
+import { CreateTripScreen } from './CreateTripScreen';
+import { TripDetailScreen } from './TripDetailScreen';
 
 // API service
 import {
@@ -39,6 +42,8 @@ export const TripDashboardScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<BottomTab>('Trips');
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showCreateTrip, setShowCreateTrip] = useState(false);
+  const [selectedTrip, setSelectedTrip] = useState<TripItem | null>(null);
 
   // ── Data state ───────────────────────────────────────────────────────────────
   const [summary, setSummary] = useState<TripSummary>({
@@ -98,12 +103,11 @@ export const TripDashboardScreen: React.FC = () => {
   };
 
   const handleTripPress = (trip: TripItem) => {
-    console.log('Trip pressed:', trip.tripName);
+    setSelectedTrip(trip);
   };
 
   const handleCreateTrip = () => {
-    // Wired up in next phase
-    console.log('Create Trip');
+    setShowCreateTrip(true);
   };
 
   const handleLogoutConfirm = async () => {
@@ -115,6 +119,29 @@ export const TripDashboardScreen: React.FC = () => {
       setLoggingOut(false);
     }
   };
+
+  // ── Show Trip Detail Screen ──────────────────────────────────────────────────
+  if (selectedTrip) {
+    return (
+      <TripDetailScreen
+        trip={selectedTrip}
+        onBack={() => { setSelectedTrip(null); fetchDashboard(); }}
+      />
+    );
+  }
+
+  // ── Show Create Trip Screen ──────────────────────────────────────────────────
+  if (showCreateTrip) {
+    return (
+      <CreateTripScreen
+        onBack={() => setShowCreateTrip(false)}
+        onCreated={() => {
+          setShowCreateTrip(false);
+          fetchDashboard();
+        }}
+      />
+    );
+  }
 
   // ── Loading skeleton ─────────────────────────────────────────────────────────
   if (loadingData) {
@@ -166,7 +193,8 @@ export const TripDashboardScreen: React.FC = () => {
 
       {/* ── Scrollable body ────────────────────────────────────────────────── */}
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, webScrollContentStyle]}
+        style={webScrollViewStyle}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={

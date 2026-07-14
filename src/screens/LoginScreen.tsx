@@ -26,6 +26,7 @@ import { LoginIllustration } from '../assets/illustrations';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { testPingApi } from '../services/pingTest';
 import { Snackbar, SnackbarType } from '../components/Snackbar';
+import { webScrollViewStyle, webScrollContentStyle } from '../utils/webStyles';
 
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -125,7 +126,8 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <ScrollView
-            contentContainerStyle={styles.scrollContainer}
+            contentContainerStyle={[styles.scrollContainer, webScrollContentStyle]}
+            style={webScrollViewStyle}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >

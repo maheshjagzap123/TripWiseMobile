@@ -22,6 +22,7 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { Button } from '../components/Button';
 import { SuccessDialog } from '../components/SuccessDialog';
 import { Snackbar } from '../components/Snackbar';
+import { webScrollViewStyle, webScrollContentStyle } from '../utils/webStyles';
 
 // Interest Choices for travelers
 const INTERESTS_LIST = [
@@ -115,7 +116,8 @@ export const CompleteProfileScreen: React.FC<any> = ({ navigation }) => {
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContainer}
+          contentContainerStyle={[styles.scrollContainer, webScrollContentStyle]}
+          style={webScrollViewStyle}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >

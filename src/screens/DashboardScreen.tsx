@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/Button';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { ConfirmationDialog } from '../components/ConfirmationDialog';
+import { webScrollViewStyle, webScrollContentStyle } from '../utils/webStyles';
 
 export const DashboardScreen: React.FC = () => {
   const { theme, isDark } = useTheme();
@@ -60,7 +61,11 @@ export const DashboardScreen: React.FC = () => {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        contentContainerStyle={[styles.scrollContent, webScrollContentStyle]} 
+        style={webScrollViewStyle}
+        showsVerticalScrollIndicator={false}
+      >
         {/* User Card */}
         <View style={[styles.userCard, { backgroundColor: c.card, borderRadius: theme.borderRadius.xl, borderColor: c.border }]}>
           <View

@@ -16,9 +16,9 @@ interface TripCardProps {
 }
 
 const STATUS_CONFIG: Record<TripStatus, { label: string; bg: string; text: string }> = {
-  Upcoming:  { label: 'Upcoming',  bg: '#EFF6FF', text: '#2563EB' },
-  Completed: { label: 'Completed', bg: '#F0FDF4', text: '#16A34A' },
-  Cancelled: { label: 'Cancelled', bg: '#FEF2F2', text: '#DC2626' },
+  upcoming:  { label: 'Upcoming',  bg: '#EFF6FF', text: '#2563EB' },
+  completed: { label: 'Completed', bg: '#F0FDF4', text: '#16A34A' },
+  cancelled: { label: 'Cancelled', bg: '#FEF2F2', text: '#DC2626' },
 };
 
 const formatCurrency = (amount: number, currency = '₹') => {

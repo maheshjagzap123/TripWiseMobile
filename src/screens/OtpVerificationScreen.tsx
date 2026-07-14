@@ -20,6 +20,7 @@ import { OtpInput } from '../components/OtpInput';
 import { Button } from '../components/Button';
 import { OtpIllustration } from '../assets/illustrations';
 import { Snackbar, SnackbarType } from '../components/Snackbar';
+import { webScrollViewStyle, webScrollContentStyle } from '../utils/webStyles';
 
 type OtpVerificationScreenRouteProp = RouteProp<AuthStackParamList, 'OtpVerification'>;
 type OtpVerificationScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'OtpVerification'>;
@@ -139,7 +140,8 @@ export const OtpVerificationScreen: React.FC<Props> = ({ route, navigation }) =>
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContainer}
+          contentContainerStyle={[styles.scrollContainer, webScrollContentStyle]}
+          style={webScrollViewStyle}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >

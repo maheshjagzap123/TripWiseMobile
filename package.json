@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo/metro-runtime": "~6.1.2",
     "@hookform/resolvers": "^5.4.0",
     "@react-native-async-storage/async-storage": "^1.17.11",
     "@react-navigation/native": "^7.3.5",
     "@react-navigation/stack": "^7.10.7",
+    "@supabase/supabase-js": "^2.110.2",
     "axios": "^1.18.1",
     "expo": "~54.0.0",
     "expo-font": "~14.0.9",
@@ -21,7 +23,7 @@
     "react-native-screens": "~4.16.0",
     "react-native-ssl-pinning": "^1.6.0",
     "react-native-svg": "15.12.1",
-    "react-native-web": "^0.21.2",
+    "react-native-web": "^0.21.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

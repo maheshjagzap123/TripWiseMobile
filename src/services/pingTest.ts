@@ -1,28 +1,23 @@
-import { ping } from './auth';
+import { FUNCTIONS_URL, ANON_KEY } from '../lib/supabase';
 
 export async function testPingApi() {
   console.log('\n╔════════════════════════════════════╗');
-  console.log('║     TESTING PING API                ║');
+  console.log('║     TESTING SUPABASE CONNECTION     ║');
   console.log('╚════════════════════════════════════╝\n');
 
   try {
-    console.log('🔍 Calling ping()...');
-    const result = await ping();
-    
-    console.log('\n✅ PING API IS WORKING!');
-    console.log('Result:', result);
-    console.log('\n╔════════════════════════════════════╗');
-    console.log('║     PING TEST PASSED ✅             ║');
-    console.log('╚════════════════════════════════════╝\n');
-    
+    const res = await fetch(`${FUNCTIONS_URL}/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: ANON_KEY },
+      body: JSON.stringify({ identifier: "" }),
+    });
+    const data = await res.json();
+    console.log('\n✅ SUPABASE IS WORKING!');
+    console.log('Result:', data);
     return true;
-  } catch (error) {
-    console.log('\n❌ PING API FAILED!');
-    console.log('Error:', error);
-    console.log('\n╔════════════════════════════════════╗');
-    console.log('║     PING TEST FAILED ❌             ║');
-    console.log('╚════════════════════════════════════╝\n');
-    
+  } catch (error: any) {
+    console.log('\n❌ SUPABASE CONNECTION FAILED!');
+    console.log('Error:', error.message);
     return false;
   }
 }
